@@ -1,4 +1,5 @@
 #include <iostream>
+#include <climits>
 
 #include <map>
 
@@ -12,6 +13,7 @@ long long B[100];
 long long c[100];
 map < string, int > mp[100];
 int m = 0, n = 0;
+bool overflow = false;
 string s[100];
 string s123[100];
 void solve();
@@ -29,7 +31,7 @@ string intToString(int n) {
 long long ucln(long long a, long long b) {
   if (a == 0 && b == 0)
     return 0;
-  if (a * b == 0)
+  if (a == 0 || b == 0)
     return (a == 0) ? a : b;
   while (a % b != 0) {
     long long d = a % b;
@@ -37,6 +39,18 @@ long long ucln(long long a, long long b) {
     b = d;
   }
   return b;
+}
+
+bool mulOverflows(long long x, long long y) {
+  if (x == 0 || y == 0)
+    return false;
+  if (x == -1)
+    return y == LLONG_MIN;
+  if (y == -1)
+    return x == LLONG_MIN;
+  if (x > 0)
+    return y > 0 ? x > LLONG_MAX / y : y < LLONG_MIN / x;
+  return y > 0 ? x < LLONG_MIN / y : y < LLONG_MAX / x;
 }
 
 void swap(int l, int r) {
@@ -174,10 +188,20 @@ void solve() {
     rutGon();
   }
   c[n - 1] = 1;
-  for (int i = 0; i < n - 1; i++)
+  for (int i = 0; i < n - 1; i++) {
+    if (mulOverflows(c[n - 1], a[i][i])) {
+      overflow = true;
+      return;
+    }
     c[n - 1] *= a[i][i];
-  for (int i = 0; i < n - 1; i++)
+  }
+  for (int i = 0; i < n - 1; i++) {
+    if (c[n - 1] == LLONG_MIN || mulOverflows(-c[n - 1], a[i][n - 1])) {
+      overflow = true;
+      return;
+    }
     c[i] = -c[n - 1] * a[i][n - 1] / a[i][i];
+  }
   for (int i = 0; i < n; i++)
     if (c[i] < 0)
       c[i] = -c[i];
@@ -260,6 +284,11 @@ Napi::String Balance(const Napi::CallbackInfo & info) {
   std::fill(std::begin(c), std::end(c), 0);
   m = 0, n = 0;
   mp -> clear();
+  if (overflow) {
+    overflow = false;
+    Napi::RangeError::New(info.Env(), "Equation coefficients are too large").ThrowAsJavaScriptException();
+    return Napi::String::New(info.Env(), "");
+  }
   return res;
 }
 Napi::Object Init(Napi::Env env, Napi::Object exports) {
